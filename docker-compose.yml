@@ -1,0 +1,44 @@
+networks:
+  network:
+    name: ${APP_NAME}-net
+    driver: bridge
+
+volumes:
+  pgdata:
+    name: ${APP_NAME}-pgdata
+
+services:
+  db:
+    image: postgres:17.5-alpine
+    container_name: ${APP_NAME}-db
+    networks:
+      - network
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USERNAME}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USERNAME} -d ${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    image: ${APP_NAME}-app:latest
+    container_name: ${APP_NAME}-app
+    depends_on:
+      - db
+    networks:
+      - network
+    ports:
+      - "8082:8080"
+    environment:
+      PROFILE_ACTIVE: ${PROFILE_ACTIVE}
+      DATASOURCE_URL: "jdbc:postgresql://db/${POSTGRES_DB}"
+      DATASOURCE_USERNAME: ${POSTGRES_USERNAME}
+      DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
